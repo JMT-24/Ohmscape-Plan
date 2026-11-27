@@ -259,6 +259,8 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 - Keep Velxio's `LICENSE` file (AGPL). Our project uses the same license.
 - README must say: "Ohmscape is built on [Velxio](https://github.com/davidmonterocrespo24/velxio)."
 - Change the app's visible name/title to Ohmscape, but **keep Velxio's copyright notices** in the code and license.
+- **Mark every Velxio file we change** (AGPL section 5 asks for a "prominent notice" of changes and a date). Add one comment line at the top, e.g. `// Modified by Ohmscape, 2026-11: added World panel`. Our own new files in `frontend/src/environment/` don't need this.
+- Pushing to our fork is fine and doesn't affect Velxio. No commercial license is needed, because we stay open source under AGPL.
 - Do our work on the **`environment`** branch, not directly on `master`.
 
 ### Repo setup (done 26 Nov 2026)
