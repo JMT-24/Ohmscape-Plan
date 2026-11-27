@@ -1,6 +1,6 @@
 # Ohmscape: Project Plan
 
-**Updated:** 26 November 2026
+**Updated:** 26 November 2026 (revised after the fork and repos were set up)
 **Name:** Ohmscape (*ohm* + *landscape*: electronics living in a world)
 **Tagline idea:** *See your circuit live in the world.*
 **Type:** Public, open-source hobby / portfolio project, built with AI coding help
@@ -18,7 +18,8 @@ Online circuit tools (Wokwi, Cirkit Designer, Velxio, Tinkercad) let you **build
 | Decision | Why |
 |---|---|
 | **Build on top of Velxio** (fork it) | Velxio already has the circuit editor, parts, Arduino simulation, and code compiling. We only build the new part: the world. |
-| **Project is public, licensed AGPL** | Velxio uses the AGPL license, so anything built on it must also be public. That's fine; this is a portfolio project. |
+| **Project is public, licensed AGPL** | Velxio is dual-licensed: AGPLv3 (free) or a paid commercial license for closed-source use. We use the AGPL option, so our code must be public too. That's fine; this is a portfolio project. Keep Velxio's `COMMERCIAL_LICENSE.md` as-is; it describes Velxio's terms, not ours. |
+| **Two repos** | [`JMT-24/Ohmscape`](https://github.com/JMT-24/Ohmscape) is the code (the Velxio fork). [`JMT-24/Ohmscape-Plan`](https://github.com/JMT-24/Ohmscape-Plan) holds this plan. See section 9. |
 | **No AI features in the first version** | Focus. The new idea is the world, not AI. AI can be added later (e.g., an MCP server). |
 | **2D world first, 3D later** | A flat room seen from above gives most of the value for a fraction of the work. |
 | **Arduino Uno first** | Simplest and best-supported board. Other boards later. |
@@ -77,7 +78,7 @@ Velxio already knows how to run Arduino code and make parts (LEDs, sensors) reac
 ```
 
 ### Where to plug in (to verify in the code)
-Velxio's docs mention a **`PartSimulationRegistry`**, where parts have "simulation behaviors" that connect the part graphics to the Arduino simulation. That is probably where the sensor bridge and output bridge connect. **First task: confirm this by reading the code** (see section 10).
+Velxio's docs mention a **`PartSimulationRegistry`**, where parts have "simulation behaviors" that connect the part graphics to the Arduino simulation. **Confirmed it exists:** `frontend/src/simulation/parts/PartSimulationRegistry.ts`. It's used by `simulation/parts/ActiveParts.ts`, `components/simulator/SimulatorCanvas.tsx`, and others. That is probably where the sensor bridge and output bridge connect. **Still to do: read how it works** (see section 10).
 
 ### Keep our code separate
 Put all new code in its own folder/module (e.g., `frontend/src/environment/`) and change Velxio's own files as little as possible. That makes it easier to pull in Velxio's future updates.
@@ -173,7 +174,7 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 
 ### Phase 0: Get to know Velxio (S)
 - Use velxio.dev and build a small PIR + LED project.
-- Fork the repo on GitHub, run it locally (Docker), make a tiny visible change.
+- ~~Fork the repo on GitHub~~ ✅ done. Run it locally (the README's "Self-Hosting" section has three options: prebuilt Docker image, Docker Compose, or manual frontend + backend), then make a tiny visible change.
 - Map the codebase: where parts are defined, where part behaviors live, how sensor values are set.
 - Test how fast the Arduino emulation can run (section 6 risk).
 - Write findings to `docs/ARCHITECTURE_NOTES.md`.
@@ -239,22 +240,52 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 
 - Keep Velxio's `LICENSE` file (AGPL). Our project uses the same license.
 - README must say: "Ohmscape is built on [Velxio](https://github.com/davidmonterocrespo24/velxio)."
-- Rename the fork to **`ohmscape`** on GitHub (Settings → Repository name), so the repo is `github.com/<your-username>/ohmscape`.
 - Change the app's visible name/title to Ohmscape, but **keep Velxio's copyright notices** in the code and license.
-- Add Velxio as an `upstream` git remote so its updates can be pulled in:
-  ```bash
-  git remote add upstream https://github.com/davidmonterocrespo24/velxio.git
-  git fetch upstream
-  ```
-- Do our work on our own branch (e.g., `environment`), not directly on `main`.
+- Do our work on the **`environment`** branch, not directly on `master`.
+
+### Repo setup (done 26 Nov 2026)
+
+| Thing | Where |
+|---|---|
+| Code (the Velxio fork) | https://github.com/JMT-24/Ohmscape, cloned into `C:\JMT MOVING\Codes\Ohmscape` |
+| This plan | https://github.com/JMT-24/Ohmscape-Plan |
+| Git remote `origin` | our fork (`JMT-24/Ohmscape`) |
+| Git remote `upstream` | Velxio (`davidmonterocrespo24/velxio`), used to pull in its updates |
+| Main branch | `master` (Velxio's name for it, not `main`). Keep it matching upstream. |
+| Work branch | `environment`, made from `master`. Exists locally, not pushed yet. |
+
+**About `PLAN.md`:** the file sits in the code folder so Claude Code can read it. Git is told to ignore it there (it's listed in `.git/info/exclude`), so it never ends up in the fork. After editing the plan, copy it to the Ohmscape-Plan repo and commit it there, or it isn't saved anywhere.
+
+**Pulling in Velxio's updates later:**
+```bash
+git fetch upstream
+git checkout master && git merge upstream/master && git push
+git checkout environment && git merge master
+```
 
 ---
 
 ## 10. First session checklist (for Claude Code)
 
-- [ ] Fork Velxio on GitHub and rename the fork to `ohmscape` (user does this in the browser), then clone it into this folder
-- [ ] Add the `upstream` remote (section 9)
-- [ ] Follow Velxio's Getting Started docs and run it locally; confirm a sample Arduino project runs
+- [x] Fork Velxio on GitHub as `JMT-24/Ohmscape` and connect it to this folder
+- [x] Add the `upstream` remote and create the `environment` branch (section 9)
+- [ ] Read Velxio's own `CLAUDE.md` (in the repo root) and its `docs/` folder first. They describe its conventions.
+- [x] Follow the README's "Self-Hosting" section and run it locally; confirm a sample Arduino project runs (done 27 Nov 2026)
+  - Used **Option C (manual setup)**: Arduino Uno runs in the browser, and the frontend reloads as soon as code changes. Installed: `arduino-cli` 1.6.0 (`winget install ArduinoSA.CLI`) + `arduino:avr` core 1.8.8. Python 3.14 and Node 24 work fine.
+  - The `third-party/` folders listed in `.gitmodules` are **not needed**. The README says they're reference-only, and the libraries come from npm.
+  - **How to run it** (two terminals; stop each with `Ctrl + C`):
+    ```powershell
+    # Terminal 1: backend (http://localhost:8001)
+    cd "C:\JMT MOVING\Codes\Ohmscape\backend"
+    .\venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001
+
+    # Terminal 2: frontend (http://localhost:5173)
+    cd "C:\JMT MOVING\Codes\Ohmscape\frontend"
+    npm run dev
+    ```
+  - Gotchas we hit:
+    - `[WinError 2]` when compiling means the terminal can't find `arduino-cli`. Restart VS Code fully, or reload PATH in that terminal.
+    - `EBUSY` during `npm install` means Windows had a file locked; just run it again.
 - [ ] Explore the codebase and write `docs/ARCHITECTURE_NOTES.md` covering:
   - [ ] Folder structure (frontend / backend) and what each part does
   - [ ] How a part (e.g., PIR, DHT22, LED) is defined
@@ -274,7 +305,9 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 - **Keep new code isolated** in its own module so upstream updates stay easy to merge.
 - **No AI features** in the MVP.
 - **Small steps.** Get one thing working and visible before moving to the next.
-- **Verify, don't assume.** Velxio's code may differ from this plan's guesses (e.g., `PartSimulationRegistry`). Check the actual code and update the plan if needed.
+- **Verify, don't assume.** Velxio's code may differ from this plan's guesses. Check the actual code and update the plan if needed.
+- **Two sets of instructions.** Velxio's `CLAUDE.md` covers how Velxio's code works. This plan covers what Ohmscape builds. If they conflict, ask the user.
+- **Plan changes go to Ohmscape-Plan.** `PLAN.md` isn't tracked in the code repo (section 9). After changing it, remind the user to commit it in the plan repo.
 
 ---
 
@@ -293,8 +326,8 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 | **Scenario** | A saved script of world events (who walks where, when the kettle turns on) |
 | **glTF** | A standard 3D model file format for the web |
 | **MCP server** | A way to let AI assistants control an app through defined tools |
-
----
+| **Remote** | A named link from your local folder to a repo on GitHub (`origin`, `upstream`) |
+| **Branch** | A separate line of work in git, so changes don't touch `master` until you merge them |
 
 ---
 
