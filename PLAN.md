@@ -9,7 +9,7 @@
 
 ## 1. The idea in one paragraph
 
-Online circuit tools (Wokwi, Cirkit Designer, Velxio, Tinkercad) let you **build** an Arduino project. **Ohmscape** is different. They don't let you see it **being used**. This project adds a **virtual world** around the device: a room with a person who walks around, light that changes through the day, and humidity that rises and falls. The sensors read from the world, and the device's outputs change the world. You can speed up time to see whether your project actually does its job, e.g. "Does my smart room turn the light on when someone walks in at night?" or "Does my plant waterer keep the plant alive for a week?"
+Online circuit tools (Wokwi, Cirkit Designer, Velxio, Tinkercad) let you **build** an Arduino project. **Ohmscape** is different. They don't let you see it **being used**. This project adds a **virtual world** around the device: a room with a person who walks around, light that changes through the day, and humidity that rises and falls. The sensors read from the world, and the device's outputs change the world. The room is filled with **interactive objects** (a person, a kettle, a window, a light switch) that you can poke, drag, or script, and you watch in **real time** whether your project does its job, e.g. "Does my smart room turn the light on when someone walks in at night?" or "Does the fan kick in when the kettle steams up the room?"
 
 ---
 
@@ -23,6 +23,7 @@ Online circuit tools (Wokwi, Cirkit Designer, Velxio, Tinkercad) let you **build
 | **No AI features in the first version** | Focus. The new idea is the world, not AI. AI can be added later (e.g., an MCP server). |
 | **2D world first, 3D later** | A flat room seen from above gives most of the value for a fraction of the work. |
 | **Arduino Uno first** | Simplest and best-supported board. Other boards later. |
+| **Real time only, no time-lapse** (decided 27 Nov 2026) | The Arduino emulator tops out at about 1.5× real time on this PC (measured; see `docs/ARCHITECTURE_NOTES.md` section 7). Faking a faster clock would make timing wrong, and making the emulator faster is a big job with no budget. Instead, the world uses **interactive objects** that act in real seconds. |
 | **Simple rules, not real physics** | "Fan on → humidity drops a bit each second" is enough. No airflow or heat-spread math. |
 | **Name: Ohmscape** | Checked on 26 Nov 2026: no software product or trademark found with this name. Only two art projects and a UK company dissolved in 2018. (Basic web check, not legal advice.) |
 
@@ -45,7 +46,7 @@ Online circuit tools (Wokwi, Cirkit Designer, Velxio, Tinkercad) let you **build
 
 - **World → device:** a person walks in front of the motion sensor (PIR), so it triggers. The sun goes down, so the light sensor reading drops.
 - **Device → world:** the fan turns on, so room humidity goes down. The lamp turns on, so the room gets brighter.
-- **Time control:** play, pause, and speed up time.
+- **Interactive objects:** the user (or a simple script) makes things happen: drag the person, switch on the kettle, open the window, set the time of day.
 
 ### Example demo ("smart room")
 - At night, when a person walks into the room, the lamp turns on.
@@ -104,8 +105,17 @@ Put all new code in its own folder/module (e.g., `frontend/src/environment/`) an
 | **Fan** (device output) | Lowers humidity (and a little temperature) when on. |
 | **Humidity source** (e.g., kettle, shower) | Raises humidity when active. Can be scheduled. |
 | **Sensors** (device parts) | Have a position and a direction in the room. |
+| **Time of day** (a control, not a clock) | A slider or presets (morning / noon / evening / night) that set the sunlight. It does not tick forward on its own. |
 
-### Simple update rules (run every "tick", e.g., 10 times per simulated second)
+### Behavioural objects
+Each object has a small **behaviour**: what it does by itself, and how you can interact with it.
+- **Interact:** click to toggle (kettle on/off, window open/closed), drag to move (person).
+- **Behave:** simple rules in real seconds, e.g. "kettle on → humidity rises for 60 s, then it switches itself off", or "person walks a path of points, 1 m per second".
+- **React to the device:** lamp and fan follow the Arduino's output pins.
+
+New objects should be easy to add: one file per object type, following the same small pattern.
+
+### Simple update rules (run every "tick", e.g., 10 times per second)
 Each tick, values change a little:
 
 ```text
@@ -113,7 +123,7 @@ humidity += (humidity sources) − (fan effect if fan on) + (drift toward outsid
 light     = (sunlight by time of day through window) + (lamps that are on)
 ```
 
-The exact numbers are tuning values in a config file, not real physics.
+The exact numbers are tuning values in a config file, not real physics. **Tune them so changes show up in seconds, not hours.** A real room takes ages to dry out; ours should react within about 10–60 s so a demo is watchable in real time.
 
 ### Sensor rules
 | Sensor | Reads from the world |
@@ -133,17 +143,14 @@ The exact numbers are tuning values in a config file, not real physics.
 
 ---
 
-## 6. Time control
+## 6. Time: real time only
 
-- A **simulation clock** with Pause, 1×, 10×, and a max speed.
-- A time-of-day display (e.g., 19:45) so the sun and darkness make sense.
+- The world and the Arduino both run at **normal speed**. One real second = one world second = one Arduino second, so `delay()` and `millis()` stay correct.
+- The world can be **paused and resumed** together with the simulation (Velxio's Run/Stop).
+- **Time of day is a setting, not a clock.** You set "21:00" and the room is dark; it doesn't tick forward.
 
-### ⚠️ Important technical risk
-The Arduino code runs on an emulated CPU. Things like `delay(1000)` and `millis()` count **emulated CPU time**. To run the world 100× faster, the emulator must also run 100× faster, and it may not be able to.
-
-**To test early (Phase 0):** how fast can Velxio's Arduino emulation run compared to real time? This decides the maximum speed-up. Possible fallbacks if it's too slow:
-- cap the speed at whatever the emulator can handle, or
-- offer a lower "fast-forward" speed (e.g., 5–10×) instead of 100×.
+### Why no time-lapse (tested in Phase 0)
+The emulator runs at only about **1.3–1.7× real time** on this PC (measured; see `docs/ARCHITECTURE_NOTES.md` section 7). Speeding up only the world would make the Arduino's timers wrong. Making the emulator faster (for example, skipping the waiting inside `delay()`, as some game emulators do) is possible but a big job. **Parked** under "Later ideas".
 
 ---
 
@@ -155,7 +162,8 @@ The Arduino code runs on an emulated CPU. Things like `delay(1000)` and `millis(
 - Outputs: LED/lamp, fan, buzzer
 - One 2D room with a window and outside conditions
 - A person: draggable, plus a simple scripted path
-- Time controls (pause / 1× / faster)
+- Behavioural objects: kettle (humidity source), window (open/closed), time-of-day control
+- World pauses/resumes with the simulation (real time only)
 - The "smart room" demo project, ready to open
 
 ### Out (for now)
@@ -172,12 +180,15 @@ The Arduino code runs on an emulated CPU. Things like `delay(1000)` and `millis(
 
 Sizes are rough guesses for part-time solo work with AI coding help: **S** = a few days, **M** = 1–3 weeks.
 
-### Phase 0: Get to know Velxio (S)
-- Use velxio.dev and build a small PIR + LED project.
-- ~~Fork the repo on GitHub~~ ✅ done. Run it locally (the README's "Self-Hosting" section has three options: prebuilt Docker image, Docker Compose, or manual frontend + backend), then make a tiny visible change.
-- Map the codebase: where parts are defined, where part behaviors live, how sensor values are set.
-- Test how fast the Arduino emulation can run (section 6 risk).
-- Write findings to `docs/ARCHITECTURE_NOTES.md`.
+**Status (27 Nov 2026):** Phase 0 is done (apart from two optional bits). **Next: Phase 1.**
+
+### Phase 0: Get to know Velxio (S) ✅
+- Use velxio.dev and build a small PIR + LED project. *(optional, user)*
+- ✅ Fork the repo on GitHub and run it locally (manual setup, section 10).
+- Make a tiny visible change. *(optional, folds into Phase 1)*
+- ✅ Map the codebase: where parts are defined, where part behaviors live, how sensor values are set.
+- ✅ Test how fast the Arduino emulation can run: about 1.3–1.7×, so we chose real time only (section 6).
+- ✅ Write findings to `docs/ARCHITECTURE_NOTES.md`.
 
 **Can I do this?**
 - [ ] Use Git and GitHub (clone, branch, commit, push)
@@ -187,6 +198,11 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 ### Phase 1: Sensor bridge with a slider (S)
 - Make one sensor (DHT22 humidity) read its value from our own code instead of a fixed setting.
 - Control that value with a simple slider. This proves the plug-in point works.
+- Steps:
+  1. Create `frontend/src/environment/`.
+  2. `bridges/sensorBridge.ts`: on Run, send our humidity value to every `dht22` via `dispatchSensorUpdate` (notes section 4).
+  3. A minimal World panel with one slider, added next to the Serial Monitor in `EditorPage.tsx`. This is the only Velxio edit.
+  4. Test: a DHT22 sketch prints humidity on the Serial Monitor, and it follows our slider.
 
 **Can I do this?**
 - [ ] Basic React (components, state)
@@ -204,6 +220,7 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 
 ### Phase 3: Close the loop (M)
 - World engine with tick updates: humidity, light, outside drift.
+- First behavioural objects: kettle (click → humidity rises), window (open/closed), time-of-day control.
 - Output bridge: lamp and fan states change the world.
 - DHT22 and photoresistor read from the world.
 - 🎯 **Milestone: the smart room demo works end to end.**
@@ -212,14 +229,14 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 - [ ] A game-style update loop (`requestAnimationFrame` or timers)
 - [ ] Keeping state in sync between two systems
 
-### Phase 4: Time + scenarios (S–M)
-- Simulation clock, speed controls, time of day.
-- Scenario files (JSON): "person enters at 20:00, kettle on at 07:00, …".
+### Phase 4: More objects + scenarios (S–M)
+- More behavioural objects (e.g., light switch, door, shower).
+- Scenario files (JSON) in real seconds: "time of day 21:00; person walks in after 5 s; kettle on after 20 s; …".
 - Save/load the world together with the project.
 
 **Can I do this?**
 - [ ] Reading/writing JSON files
-- [ ] Working with simulated time vs. real time
+- [ ] Timers and simple event scripts
 
 ### Phase 5: Polish + share (S)
 - README with the Ohmscape name/logo, screenshots/GIF, credit to Velxio, and a clear "how to run."
@@ -230,7 +247,8 @@ Sizes are rough guesses for part-time solo work with AI coding help: **S** = a f
 - 3D view: assets made in Blender, exported as **glTF**, shown with **three.js / react-three-fiber**.
 - More sensors/outputs: ultrasonic, servo door, soil moisture + plant, gas/smoke.
 - Scenario library: smart room, plant waterer, parking sensor, burglar alarm.
-- Guided challenges: "make the plant survive 7 days."
+- Guided challenges: "keep the room under 70% humidity while the kettle runs."
+- **Time-lapse (parked):** skip the waiting inside the Arduino's `delay()` so the device can run faster than real time, the way some game emulators (Dolphin, mGBA) skip idle loops. Only worth it if someone wants a big technical challenge; see `docs/ARCHITECTURE_NOTES.md` section 7.
 - AI via an MCP server (users bring their own AI).
 - Contribute the environment feature back to Velxio itself.
 
@@ -286,14 +304,16 @@ git checkout environment && git merge master
   - Gotchas we hit:
     - `[WinError 2]` when compiling means the terminal can't find `arduino-cli`. Restart VS Code fully, or reload PATH in that terminal.
     - `EBUSY` during `npm install` means Windows had a file locked; just run it again.
-- [ ] Explore the codebase and write `docs/ARCHITECTURE_NOTES.md` covering:
-  - [ ] Folder structure (frontend / backend) and what each part does
-  - [ ] How a part (e.g., PIR, DHT22, LED) is defined
-  - [ ] Where part behaviors live (`PartSimulationRegistry` or whatever exists now)
-  - [ ] How a sensor's value reaches the Arduino code
-  - [ ] How an output pin change (e.g., LED on) is detected
-  - [ ] How the simulation loop runs and how fast it can go
-- [ ] Propose exactly where the `environment/` module should plug in
+- [x] Explore the codebase and write `docs/ARCHITECTURE_NOTES.md` covering (draft written 27 Nov 2026):
+  - [x] Folder structure (frontend / backend) and what each part does
+  - [x] How a part (e.g., PIR, DHT22, LED) is defined
+  - [x] Where part behaviors live (`PartSimulationRegistry`, confirmed)
+  - [x] How a sensor's value reaches the Arduino code (`SensorUpdateRegistry.dispatchSensorUpdate`)
+  - [x] How an output pin change (e.g., LED on) is detected (`PinManager.onPinChange` / `onPwmChange`)
+  - [x] How the simulation loop runs and how fast it can go (**measured about 1.3 to 1.7× max**, see notes section 7)
+- [x] Propose exactly where the `environment/` module should plug in (notes section 8)
+- [x] Time decision: **real time only**, no time-lapse (27 Nov 2026)
+- [ ] **User reviews the notes** and decides: lamp/fan bound to Arduino pins for v1?
 - [ ] Do **not** start building features until the notes are reviewed
 
 ---
@@ -324,6 +344,7 @@ git checkout environment && git merge master
 | **Tick** | One small step of the world update loop |
 | **Emulator** | Software that pretends to be the Arduino's chip and runs real Arduino code |
 | **Scenario** | A saved script of world events (who walks where, when the kettle turns on) |
+| **Behavioural object** | Something in the room with its own simple behaviour that you can interact with (kettle, window, person) |
 | **glTF** | A standard 3D model file format for the web |
 | **MCP server** | A way to let AI assistants control an app through defined tools |
 | **Remote** | A named link from your local folder to a repo on GitHub (`origin`, `upstream`) |
